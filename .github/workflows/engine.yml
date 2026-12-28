@@ -1,0 +1,70 @@
+name: Engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "engine/**"
+      - ".github/workflows/engine.yml"
+  pull_request:
+    paths:
+      - "engine/**"
+      - ".github/workflows/engine.yml"
+  workflow_dispatch:
+    inputs:
+      wine_version:
+        description: Wine Staging version from Gcenx/macOS_Wine_builds
+        default: "11.10"
+      dxmt_version:
+        description: DXMT version
+        default: "0.74"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WINE_VERSION: ${{ inputs.wine_version || '11.10' }}
+      DXMT_VERSION: ${{ inputs.dxmt_version || '0.74' }}
+      ENGINE_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rosetta
+        run: softwareupdate --install-rosetta --agree-to-license || true
+
+      - name: Install the Windows cross-compiler
+        run: brew install mingw-w64
+
+      - name: Package
+        run: engine/package.sh
+
+      - name: Start Wine and create a bottle
+        run: engine/smoke-test.sh
+
+      - name: Install Steam into a bottle
+        continue-on-error: true
+        run: engine/smoke-test.sh --steam
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Engine
+          path: Engine.tar.xz
+          compression-level: 0
+
+      - name: Publish engine
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "engine-${{ github.run_number }}" Engine.tar.xz out/Engine/NOTICE.txt \
+            --title "Engine ${{ github.run_number }}" \
+            --notes-file out/Engine/NOTICE.txt \
+            --target "${{ github.sha }}" --latest=false
+          gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^engine-' \
+            | grep -v "^engine-${{ github.run_number }}$" \
+            | xargs -I{} gh release delete {} --yes --cleanup-tag
