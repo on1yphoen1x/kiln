@@ -77,9 +77,10 @@ for arch in x86_64-windows i386-windows; do
 done
 
 if [ -d "$work/dxvk" ]; then
+    # Older packages use x64/x32 folders, the builtin repacks use Wine's names.
     for pair in x64:x86_64-windows x32:i386-windows; do
-        found="$(find "$work/dxvk" -path "*${pair%%:*}/d3d11.dll" | head -n 1)"
-        [ -n "$found" ] || continue
+        found="$(find "$work/dxvk" \( -path "*/${pair%%:*}/d3d11.dll" -o -path "*/${pair#*:}/d3d11.dll" \) | head -n 1)"
+        [ -n "$found" ] || { echo "DXVK package has no ${pair#*:} d3d11.dll" >&2; continue; }
         mkdir -p "$out/dxvk/${pair#*:}"
         cp "$(dirname "$found")"/*.dll "$out/dxvk/${pair#*:}/"
     done
@@ -116,7 +117,7 @@ steamwebhelper.exe
 Wine, DXMT and DXVK are unmodified upstream binaries.
 TXT
 
-(cd "$out" && find . -maxdepth 3 -not -path './wine/share*' | sort | head -n 80)
+(cd "$out" && find . -maxdepth 3 -not -path './wine/*' | sort)
 du -sh "$out"
 
 tar -C "$root/out" -cJf "$root/Engine.tar.xz" Engine
