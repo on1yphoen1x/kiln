@@ -24,7 +24,8 @@ permissions:
 
 jobs:
   package:
-    runs-on: macos-15
+    # Intel runners are easier to get than arm64 ones, and the engine is x86_64 either way.
+    runs-on: macos-15-intel
     env:
       GH_TOKEN: ${{ github.token }}
       WINE_VERSION: ${{ inputs.wine_version || '11.10' }}
