@@ -67,11 +67,16 @@ final class Steam: ObservableObject {
                 _ = try await Downloader.fetch(Self.installerURL, to: installer) { _ in }
 
                 activity = .installing
-                try await bottle.run([installer.path, "/S"])
-                // The installer can hand off to a child process, so give it up to a minute to finish writing Steam.
-                for _ in 0..<30 where folder == nil {
-                    try await Task.sleep(for: .seconds(2))
+                // The silent installer writes Steam within a minute or two but
+                // never exits on its own under Wine, so wait for the files instead.
+                try bottle.launch([installer.path, "/S"])
+                var waited = 0
+                while folder == nil && waited < 600 {
+                    try await Task.sleep(for: .seconds(3))
+                    waited += 3
                 }
+                try await Task.sleep(for: .seconds(10))
+                await bottle.stopEverything()
                 try? FileManager.default.removeItem(at: installer)
             }
             activity = .idle

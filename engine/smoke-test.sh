@@ -34,6 +34,7 @@ if [ "${1:-}" = "--steam" ]; then
         sleep 10
         if [ $((i % 6)) -eq 1 ]; then screencapture -x "$PWD/out/screens/installer-$i.png" || true; fi
         if ! kill -0 "$installer" 2>/dev/null; then echo "Installer exited after $((i * 10))s"; break; fi
+        if [ -f "$steam/steam.exe" ]; then echo "Steam appeared after $((i * 10))s"; sleep 10; break; fi
     done
     screencapture -x "$PWD/out/screens/installer-final.png" || true
     ls -la "$steam" || true
